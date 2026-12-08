@@ -6,7 +6,7 @@
 
 **Авторы:** Панов Владимир, Пахомов Марк.
 
-**Играть в браузере:** https://gntlprn.github.io/knights-code/
+**Играть в браузере:** https://gntlrepf.github.io/knights-code/
 
 ## Как запустить
 
@@ -22,7 +22,7 @@ python game.py
 
 ### Вариант 2 — с графикой в браузере
 
-Откройте ссылку https://gntlprn.github.io/knights-code/ или файл `index.html` в браузере
+Откройте ссылку https://gntlrepf.github.io/knights-code/ или файл `index.html` в браузере
 (Chrome, Edge, Firefox) двойным щелчком. Нужен интернет: страница загружает Python
 для браузера (Pyodide) и запускает в нём тот же `game.py`.
 
