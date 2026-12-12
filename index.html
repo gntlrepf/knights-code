@@ -4,352 +4,839 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Код рыцаря</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;800&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Код рыцаря: браузерная игра, в которой рыцарь побеждает шесть врагов командами на Python. Игрок пишет attack(), block(), циклы for и while, sorted и len, а страница выполняет код и показывает бой анимацией на ночной сцене. Планы врагов каждый раз случайные. Обучающая игра по программированию, тренажёр Python для начинающих.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Mono&family=PT+Sans:wght@400;700&family=Press+Start+2P&display=swap">
 <style>
-/* Один мир: ночная арена. Сверху бой, снизу консоль с кодом и план босса. */
-:root{--night:#080a17;--panel:#12162c;--line:#2a3160;--ink:#e9ecff;--dim:#8f97c7;--gold:#f6c453;--hero:#5ee6ff;--foe:#ff4d6d;
---display:"Unbounded","Arial Black",sans-serif;--body:"Manrope",system-ui,sans-serif;--mono:"JetBrains Mono",Consolas,monospace;color-scheme:dark}
+:root{ /* одна ночная тема; колонка: шапка, сцена, задание, ход боя, редактор */
+  --night:#1d1b2e; --panel:#12111c; --raised:#2a2840; --ink:#e6e4f4; --dim:#a09dbd;
+  --gold:#ffd75e; --blood:#e0503c; --leaf:#9be28f; --sky:#8fd3ff;
+  --display:"Press Start 2P","PT Mono",monospace; --body:"PT Sans",system-ui,sans-serif; --mono:"PT Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--night);color:var(--ink);font:15px/1.5 var(--body);display:flex;flex-direction:column;overflow-x:hidden}
+html,body{margin:0;background:var(--night);color:var(--ink);font:16px/1.45 var(--body)}
+main{max-width:760px;margin:0 auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<main>
 
 <style>
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#151a36,#0c0f21)}
-.logo{font:800 18px var(--display);letter-spacing:.04em;background:linear-gradient(90deg,var(--gold),#fff3c4 50%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
-.levels{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
-.lv{border:1px solid var(--line);background:#0e1227;border-radius:999px;padding:6px 14px;font:600 13px var(--body);color:var(--dim);transition:.2s}
-.lv:hover:not(:disabled){border-color:var(--gold);color:var(--ink)}
-.lv[aria-current=true]{background:linear-gradient(180deg,#f6c453,#c98a1e);color:#1a1202;border-color:#ffe29a;box-shadow:0 0 18px #f6c45366}
-.lv:disabled{opacity:.4;cursor:not-allowed}
-.lv b{font-family:var(--display);margin-left:6px;font-size:11px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;justify-content:space-between}
+.top h1{font:400 15px/1.3 var(--display);margin:0;color:var(--gold);text-wrap:balance}
+.pips{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.pips li{width:22px;height:8px;border-radius:2px;background:var(--raised)}
+.pips li.done{background:var(--leaf)}
+.pips li.now{background:var(--gold)}
 </style>
 <header class="top">
-  <div class="logo">КОД РЫЦАРЯ</div>
-  <div class="levels"><span class="lv" aria-current="true" id="lvl">game.py</span></div>
+  <h1>Код рыцаря</h1>
+  <ol class="pips" id="pips" aria-label="Пройденные уровни"><li></li><li></li><li></li><li></li><li></li><li></li></ol>
 </header>
 
 <style>
-.stage{position:relative;flex:1 1 auto;min-height:300px;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#2b2f7a 0,#151840 38%,#080a17 75%)}
-.stage.shake{animation:shake .35s}
-@keyframes shake{20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(4px,-2px)}}
-#fx{position:absolute;inset:0;width:100%;height:100%}
-.moon{position:absolute;top:8%;left:50%;width:120px;height:120px;margin-left:-60px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#cfd6ff 55%,#8a93e6);box-shadow:0 0 80px 30px #7f8cff55}
-.hill{position:absolute;left:0;right:0;bottom:0}
-.h1{height:55%;background:#141743;clip-path:polygon(0 60%,12% 30%,24% 55%,38% 15%,52% 50%,66% 22%,80% 52%,92% 28%,100% 50%,100% 100%,0 100%)}
-.h2{height:36%;background:#0d0f2b;clip-path:polygon(0 40%,15% 60%,30% 25%,46% 58%,60% 30%,76% 62%,90% 35%,100% 55%,100% 100%,0 100%)}
-.ground{height:16%;background:linear-gradient(180deg,#1b1f4a,#07081a);border-top:1px solid #3a418a}
-.hud{position:absolute;top:14px;left:20px;right:20px;display:flex;justify-content:space-between;gap:16px}
-.plate{width:min(42%,300px)}
-.plate.r{text-align:right}
-.plate .nm{font:800 13px var(--display);letter-spacing:.06em;text-shadow:0 2px 8px #000}
-.plate .nm small{font:600 12px var(--mono);color:var(--dim);margin:0 6px}
-.bar{position:relative;height:14px;margin-top:6px;border-radius:4px;background:#05060f;border:1px solid #454c99;overflow:hidden;transform:skewX(-14deg)}
-.bar i{position:absolute;inset:0;transform-origin:left;transition:transform .25s}
-.plate.r .bar i{transform-origin:right}
-.bar .ghost{background:#fff;transition:transform .7s .35s}
-.hero .fill{background:linear-gradient(90deg,#1fa5ff,var(--hero))}
-.foe .fill{background:linear-gradient(90deg,var(--foe),#ff9a5c)}
-.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 18px,#05060f 18px 20px)}
-.arena{position:absolute;left:0;right:0;bottom:5%;display:flex;justify-content:space-between;align-items:flex-end;max-width:820px;margin:0 auto;padding:0 6%}
-.fighter{width:clamp(110px,22vw,200px);transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
-.fighter.big{width:clamp(140px,28vw,260px)}
-.fighter svg{display:block;width:100%;overflow:visible;animation:bob 3.2s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px)}}
-.knight.lunge{transform:translateX(70%)}
-.boss.lunge{transform:translateX(-70%)}
-.hurt .in{animation:hurt .45s}
-@keyframes hurt{0%,100%{filter:none;transform:none}25%{filter:brightness(4) saturate(0);transform:translateX(10px)}60%{transform:translateX(-8px)}}
-.dead .in{transition:1s;opacity:.15;filter:grayscale(1);transform:translateY(14px) rotate(6deg)}
-.sword{transform-origin:142px 130px;transform:rotate(22deg);transition:transform .14s}
-.swing .sword{transform:rotate(108deg)}
-.shield{transform-origin:65px 130px;transition:transform .14s}
-.guard .shield{transform:translate(78px,-8px) scale(1.35);filter:drop-shadow(0 0 14px var(--hero))}
-.glow{filter:drop-shadow(0 0 6px currentColor)}
-.pop{position:absolute;font:800 clamp(20px,4vw,34px) var(--display);text-shadow:0 3px 0 #000,0 0 18px currentColor;pointer-events:none;animation:pop .9s forwards;transform:translate(-50%,0)}
-@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.5)}20%{opacity:1;transform:translate(-50%,-10px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
-.turn{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);font:500 12px var(--display);letter-spacing:.2em;color:var(--dim)}
+.vs{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.vs h2{font:700 18px/1.2 var(--body);margin:0}
+.foe{flex:1 1 170px;max-width:260px}
+.hp{height:20px;background:#3a1f1f;border:1px solid #000;border-radius:3px;position:relative;overflow:hidden;}
+.hp i{position:absolute;inset:0 auto 0 0;width:100%;background:var(--blood);transition:width .25s}
+.hp.secret i{background:#6b5a8a;width:100%!important}
+.hp b{position:absolute;inset:0;font:700 12px/19px var(--body);text-align:center;color:#fff;font-variant-numeric:tabular-nums}
+.stage{position:relative;border-radius:8px;overflow:hidden;background:#2b2a4a}
+.stage canvas{display:block;width:100%;height:auto;aspect-ratio:720/330}
+.banner{position:absolute;left:0;right:0;top:18%;text-align:center;font:400 clamp(16px,5.4vw,34px)/1.2 var(--display);text-shadow:3px 3px 0 #000;pointer-events:none}
+.banner.win{color:var(--gold)} .banner.lose{color:var(--blood)}
 </style>
-<main class="stage" id="stage">
-  <div class="moon"></div><div class="hill h1"></div><div class="hill h2"></div><div class="hill ground"></div>
-  <canvas id="fx"></canvas>
-  <div class="hud">
-    <div class="plate hero"><div class="nm">РЫЦАРЬ<small id="hpH"></small></div><div class="bar"><i class="ghost" id="ghH"></i><i class="fill" id="flH"></i></div></div>
-    <div class="plate foe r"><div class="nm"><small id="hpB"></small><span id="bossName"></span></div><div class="bar"><i class="ghost" id="ghB"></i><i class="fill" id="flB"></i></div></div>
+<section aria-label="Поле боя">
+  <div class="vs">
+    <h2 id="levelTitle">Уровень 1: Гоблин</h2>
+    <div class="foe"><div class="hp" id="hpBox"><i id="hpFill"></i><b id="hpText">Гоблин: 6 HP</b></div></div>
   </div>
-  <div class="turn" id="turn"></div>
-  <div class="arena">
-    <div class="fighter knight" id="knight"><div class="in">
-      <svg viewBox="0 0 200 240" aria-label="Рыцарь">
-        <defs><linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa3ff"/><stop offset=".5" stop-color="#3b4a9c"/><stop offset="1" stop-color="#151a44"/></linearGradient></defs>
-        <ellipse cx="100" cy="230" rx="62" ry="8" fill="#000" opacity=".5"/>
-        <path d="M70 95Q34 160 48 218L96 200Z" fill="#a3244f"/>
-        <rect x="80" y="150" width="17" height="74" rx="6" fill="#232b5e"/><rect x="104" y="150" width="17" height="74" rx="6" fill="#232b5e"/>
-        <path d="M66 92h68l-8 72H74z" fill="url(#steel)"/>
-        <path d="M100 30q-28-26-44 2q22-8 44-2" fill="#f6c453"/>
-        <circle cx="100" cy="62" r="30" fill="url(#steel)"/>
-        <rect x="86" y="56" width="42" height="8" rx="4" fill="#5ee6ff" color="#5ee6ff" class="glow"/>
-        <g class="sword"><rect x="138" y="14" width="8" height="106" rx="3" fill="#eaf0ff" color="#9fb4ff" class="glow"/><rect x="124" y="116" width="36" height="8" rx="3" fill="#f6c453"/><rect x="138" y="124" width="8" height="24" rx="2" fill="#6b4a2b"/></g>
-        <g class="shield"><path d="M40 98h50v40q0 22-25 40q-25-18-25-40z" fill="#1d2a6e" stroke="#5ee6ff" stroke-width="4"/><path d="M65 108v56M48 128h34" stroke="#f6c453" stroke-width="5"/></g>
-      </svg></div></div>
-    <div class="fighter boss" id="boss"><div class="in" id="bossArt"></div></div>
-  </div>
-</main>
-
-<style>
-.deck{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;padding:16px 20px 20px;background:linear-gradient(180deg,#0c0f21,#080a17);border-top:1px solid var(--line)}
-@media (max-width:720px){.deck{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
-.card h2{margin:0 0 10px;font:500 11px var(--display);letter-spacing:.18em;color:var(--gold)}
-.editor{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
-.code{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:8px;background:#060814;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:15px var(--mono)}
-.code:focus-within{border-color:var(--hero);box-shadow:0 0 0 3px #5ee6ff22}
-.code span{color:var(--gold)}
-.code input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:inherit;padding:13px 0}
-.go{border:0;border-radius:10px;padding:0 22px;min-height:48px;font:800 13px var(--display);letter-spacing:.08em;color:#1a1202;background:linear-gradient(180deg,#ffe08a,#e39a1f);box-shadow:0 4px 0 #8a5a0c,0 0 24px #f6c45355;transition:.1s}
-.go:hover{filter:brightness(1.1)}.go:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a0c}
-.go:disabled{filter:grayscale(1);opacity:.5;cursor:wait}
-.term{height:190px;overflow-y:auto;margin:0 0 10px;padding:10px 12px;background:#060814;border:1px solid var(--line);border-radius:10px;font:13px/1.55 var(--mono);color:#c9d0ff;white-space:pre-wrap;overflow-wrap:anywhere}
-.msg{margin:10px 0 0;min-height:1.5em;color:var(--dim)}
-.msg.err{color:#ff8fa3}.msg.ok{color:#8dffb5}
-.brief p{margin:0 0 8px;color:var(--dim)}
-.brief code{font:13px var(--mono);color:var(--hero);background:#060814;border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
-.plan{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.cell{width:40px;border:1px solid var(--line);border-radius:8px;background:#0b0e20;text-align:center;padding:4px 0 5px;font:700 10px var(--mono);color:var(--dim);transition:.15s}
-.cell svg{display:block;margin:2px auto 0;width:18px;height:18px}
-.cell.hit{border-color:#7a2740;color:var(--foe)}
-.cell.now{transform:translateY(-4px);border-color:var(--gold);box-shadow:0 0 14px #f6c45377;color:var(--gold)}
-.cell.done{opacity:.35}
-.legend{margin:8px 0 0;font-size:12px;color:var(--dim)}
-</style>
-<section class="deck">
-  <div class="card">
-    <h2>GAME.PY — ВЫВОД ПРОГРАММЫ</h2>
-    <pre class="term" id="term" aria-live="polite"></pre>
-    <form class="editor" id="form">
-      <label class="code" for="code"><span>&gt;&gt;&gt;</span><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Код на Python"></label>
-      <button class="go" id="go">В БОЙ</button>
-    </form>
-  </div>
-  <div class="card">
-    <h2>ПЛАН БОССА ПО ХОДАМ</h2>
-    <div class="plan" id="plan"></div>
-    <p class="legend">Красная клетка — босс бьёт, ставь <code style="font-family:var(--mono);color:var(--hero)">block()</code>. Серая — отдыхает, бей <code style="font-family:var(--mono);color:var(--hero)">attack()</code>.</p>
+  <div class="stage" style="margin-top:8px">
+    <canvas id="scene" width="1440" height="660" role="img" aria-label="Рыцарь и враг на ночной поляне"></canvas>
+    <div class="banner" id="banner" aria-live="polite"></div>
   </div>
 </section>
 
 <style>
-.over{position:fixed;inset:0;display:none;place-items:center;background:#04050dcc;backdrop-filter:blur(6px);padding:16px;z-index:5}
-.over.on{display:grid}
-.res{width:min(440px,100%);text-align:center;background:linear-gradient(180deg,#1a1f45,#0c0f21);border:1px solid #58609f;border-radius:20px;padding:28px 24px;box-shadow:0 30px 80px #000,0 0 60px #f6c45322;animation:rise .4s cubic-bezier(.2,1.4,.4,1)}
-@keyframes rise{from{opacity:0;transform:scale(.8) translateY(20px)}}
-.res small{font:500 11px var(--display);letter-spacing:.3em;color:var(--dim)}
-.rank{font:800 clamp(26px,6vw,40px)/1.15 var(--display);margin:6px 0 14px;background:linear-gradient(180deg,#fff7d6,#f6c453 45%,#b8660f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 26px #f6c45388);animation:stamp .5s .15s both}
-@keyframes stamp{from{opacity:0;transform:scale(2.4) rotate(-8deg)}}
-.res p{margin:0 0 18px;color:var(--dim)}
-.res .go{padding:0 26px}
+.brief,.log{background:var(--panel);border-radius:8px;padding:12px 14px;font-size:15px}
+.brief p{margin:0 0 2px}
+.brief p.gap{height:8px}
+.brief p.code,.log p{font:14px/1.5 var(--mono);overflow-wrap:anywhere}
+.brief p.code{color:var(--leaf);padding-left:10px}
+.brief p.task{color:var(--sky)}
+.log{max-height:190px;overflow-y:auto;min-height:44px}
+.log p{margin:0}
+.log .good{color:var(--gold)} .log .bad{color:#ff8a7a} .log .hint{color:var(--sky)} .log .idle{color:var(--dim);font-family:var(--body)}
 </style>
-<div class="over" id="over" role="dialog" aria-modal="true" aria-labelledby="rank">
-  <div class="res"><div class="rank" id="rank">ПОБЕДА! Ты прошёл всю игру!</div><button class="go" id="next">ЗАПУСТИТЬ ЕЩЁ РАЗ</button></div>
-</div>
+<section class="log" id="log" aria-label="Ход боя" aria-live="polite"><p class="idle">Здесь появится ход боя.</p></section>
+<section class="brief" id="brief" aria-label="Задание"></section>
 
-<script type="text/plain" id="game-src">
-print("=== Уровень 1: Гоблин ===")
-print("Твой рыцарь слушается команд на Python:")
-print("  attack()  — удар мечом, 2 урона")
-print("  block()   — щит, удар босса не пройдёт")
-print("Пиши команды в одну строку через точку с запятой, например:")
-print("  block(); attack()")
-print()
-print("Гоблин: 6 HP, бьёт на 3. У тебя 3 HP — пропустишь удар, и ты проиграл.")
-print("План гоблина: ход 1 — удар, ход 2 — отдых, ход 3 — отдых, ход 4 — удар, ход 5 — отдых.")
-print()
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--raised);border:1px solid #3d3a5c;border-radius:6px;padding:7px 10px;font:14px/1 var(--mono);color:var(--leaf);min-height:34px}
+.chips button.tool{color:var(--dim)}
+.chips button:active{background:#3d3a5c}
+.editor{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.editor textarea{flex:1 1 240px;min-width:0;min-height:96px;resize:vertical;background:var(--raised);color:#fff;border:1px solid #3d3a5c;border-radius:8px;padding:10px 12px;font:16px/1.4 var(--mono)}
+.editor button{flex:0 0 auto;background:var(--blood);border:0;border-radius:8px;padding:0 22px;min-height:48px;font-weight:700;color:#fff}
+.editor button:disabled{opacity:.5;cursor:default}
+.note{font-size:13px;color:var(--dim);margin:0}
+</style>
+<section aria-label="Твой код">
+  <div class="chips" id="chips"></div>
+  <div class="editor" style="margin-top:8px">
+    <textarea id="code" aria-label="Код на Python" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="block(); attack()"></textarea>
+    <button id="go" type="button">В бой!</button>
+  </div>
+  <p class="note" style="margin-top:8px">Кнопки над полем вставляют кусочки кода. Каждый цикл пиши с новой строки.</p>
+</section>
 
-code = input("Твой код: ")
-code = code.replace(" ", "")
+</main>
 
-level1_won = False
-if code == "block();attack();attack();block();attack()":
-    print("Ход 1: гоблин бьёт — блок!")
-    print("Ход 2: ты бьёшь — у гоблина 4 HP")
-    print("Ход 3: ты бьёшь — у гоблина 2 HP")
-    print("Ход 4: гоблин бьёт — блок!")
-    print("Ход 5: ты бьёшь — у гоблина 0 HP")
-    print("ПОБЕДА!")
-    level1_won = True
-elif code == "":
-    print("Ты ничего не написал — гоблин заскучал и ушёл.")
-elif "()" not in code:
-    print("Забыл скобки: команды пишутся так — attack(), block().")
-elif "block()" not in code:
-    print("Ты ни разу не поставил блок — гоблин ударил, и ты проиграл.")
-else:
-    print("Не получилось. Смотри на план: когда гоблин бьёт — block(), когда отдыхает — attack().")
-
-if level1_won:
-    print()
-    print("=== Уровень 2: Тролль ===")
-    print("Новое: цикл for. Он повторяет команды несколько раз:")
-    print("  for i in range(3): attack()")
-    print("Это то же самое, что attack(); attack(); attack()")
-    print()
-    print("Тролль: 10 HP, бьёт на 5. У тебя 5 HP.")
-    print("План тролля: удар, отдых, удар, отдых... и так по кругу.")
-    print("Задание: победи тролля одной строкой с циклом for.")
-    print()
-
-    code = input("Твой код: ")
-    code = code.replace(" ", "")
-
-    if code == "foriinrange(5):block();attack()":
-        print("Цикл 5 раз повторил block(); attack():")
-        print("тролль бьёт — блок, ты бьёшь — минус 2 HP. 10 - 2 * 5 = 0")
-        print("ПОБЕДА! Ты прошёл всю игру!")
-    elif code == "block();attack();block();attack();block();attack();block();attack();block();attack()":
-        print("Тролль побеждён, но без цикла. Сократи код с помощью for!")
-    elif code == "foriinrange(5):attack();block()":
-        print("Тролль бьёт первым, а ты атаковал без блока — поражение. Поменяй команды местами.")
-    elif "for" not in code:
-        print("Здесь нужен цикл for.")
-    elif "block()" not in code:
-        print("Без блока тролль сразу тебя победит.")
-    else:
-        print("Не получилось. Связка block(); attack() снимает 2 HP. Сколько раз её повторить, чтобы снять 10?")
-else:
-    print()
-    print("Игра окончена. Запусти её ещё раз и попробуй снова!")
-</script>
-<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 <script>
-const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const PYODIDE='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-const SW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19L18 6M18 6h-5M18 6v5M4 15l5 5"/></svg>';
-const ZZ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h7l-7 9h7M15 5h5l-5 6h5"/></svg>';
+/* ---------- мини-Python: разбор и выполнение кода игрока ---------- */
+class PyError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
+class FightOver extends Error {}
+const BRK = { loop: "break" }, CNT = { loop: "continue" };
+const KEYWORDS = ["for", "while", "if", "elif", "else", "in", "not", "and", "or", "pass", "break", "continue", "True", "False", "None"];
+const UNSUPPORTED = ["def", "import", "from", "class", "try", "except", "return", "lambda", "with", "global", "del", "raise", "yield"];
 
-// Запускает game.py как есть. Подменяется только input(): ответы берутся из поля на странице.
-const RUNNER=`
-import builtins, io, contextlib
-def _run(src, answers):
-    answers = list(answers); buf = io.StringIO(); state = 'done'
-    class Need(BaseException): pass
-    def fake_input(prompt=''):
-        buf.write(str(prompt))
-        if not answers: raise Need()
-        a = answers.pop(0); buf.write(a + '\\n'); return a
-    old = builtins.input; builtins.input = fake_input
-    try:
-        with contextlib.redirect_stdout(buf):
-            exec(compile(src, 'game.py', 'exec'), {'__name__': '__main__'})
-    except Need: state = 'input'
-    except Exception as e: buf.write('\\n' + type(e).__name__ + ': ' + str(e) + '\\n')
-    finally: builtins.input = old
-    return [buf.getvalue(), state]
-`;
-
-const LOOKS={'гоблин':{kind:'goblin',light:'#5fd17a',dark:'#14502c',eye:'#fff36b'},'тролль':{kind:'troll',light:'#a58bff',dark:'#2c1d66',eye:'#ff7ad9',big:1}};
-function bossSvg(c,name){
-  const extra={
-    goblin:`<path d="M52 96L12 70l34 50zM148 96l40-26-34 50z" fill="${c.dark}"/>`,
-    troll:`<path d="M62 74L44 30l34 30zM138 74l18-44-34 30z" fill="#e8e0c8"/><g transform="rotate(-25 40 150)"><rect x="30" y="70" width="18" height="110" rx="8" fill="#5b3b22"/><circle cx="39" cy="74" r="20" fill="#3d2716"/></g>`}[c.kind];
-  return `<svg viewBox="0 0 200 240" aria-label="${name}"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.light}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient></defs>
-  <ellipse cx="100" cy="230" rx="74" ry="9" fill="#000" opacity=".5"/>${extra}
-  <path d="M36 226Q14 120 58 78Q100 40 142 78Q186 120 164 226Z" fill="url(#bg)"/>
-  <path d="M62 112l28 10M138 112l-28 10" stroke="#05060f" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="78" cy="128" r="10" fill="${c.eye}" color="${c.eye}" class="glow"/><circle cx="122" cy="128" r="10" fill="${c.eye}" color="${c.eye}" class="glow"/>
-  <path d="M66 168l11 12 11-12 12 12 12-12 11 12 11-12" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>`;
-}
-
-let run,src,answers=[],prev='',state='load',busy=false,allDone=false;
-const S={hp:0,max:1,me:1,plan:[],turn:0,big:0};
-const K=$('knight'),B=$('boss');
-
-function setHp(who,hp,max){$('fl'+who).style.transform=$('gh'+who).style.transform=`scaleX(${Math.max(hp,0)/max})`;$('hp'+who).textContent=Math.max(hp,0)+' / '+max}
-function write(t){const el=$('term');el.textContent+=t;el.scrollTop=el.scrollHeight}
-function pop(text,side,color){const d=document.createElement('div');d.className='pop';d.textContent=text;d.style.color=color;d.style.left=side==='boss'?'74%':'26%';d.style.top='38%';$('stage').append(d);setTimeout(()=>d.remove(),900)}
-function shake(){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
-function setBoss(name){const c=LOOKS[name.toLowerCase()]||LOOKS['гоблин'];S.big=c.big||0;$('bossName').textContent=name.toUpperCase();$('bossArt').innerHTML=bossSvg(c,name);B.className='fighter boss'+(S.big?' big':'');K.className='fighter knight'}
-function mark(){const cells=[...$('plan').children];cells.forEach((el,k)=>{el.classList.toggle('now',k===S.turn);el.classList.toggle('done',k<S.turn)});$('turn').textContent='ХОД '+(S.turn+1);S.turn++}
-
-async function doBlock(){mark();await sleep(200);K.classList.add('guard');B.classList.add('lunge');await sleep(200);pop('БЛОК','knight','#5ee6ff');shake();await sleep(240);B.classList.remove('lunge');K.classList.remove('guard');await sleep(160)}
-async function doAttack(hp){mark();await sleep(200);K.classList.add('lunge','swing');await sleep(190);pop('−'+(S.hp-hp),'boss','#f6c453');S.hp=hp;setHp('B',hp,S.max);B.classList.remove('hurt');void B.offsetWidth;B.classList.add('hurt');shake();await sleep(230);K.classList.remove('lunge','swing');await sleep(160)}
-async function doDeath(){B.classList.add('lunge');await sleep(200);K.classList.add('hurt');pop('−'+S.me,'knight','#ff4d6d');shake();setHp('H',0,S.me);await sleep(300);B.classList.remove('lunge');K.classList.add('dead');await sleep(400)}
-
-// Графика только читает то, что напечатал game.py, и показывает это на арене.
-async function show(t){
-  let m;
-  if(m=t.match(/^=== Уровень (\d+): (.+?) ===$/)){setBoss(m[2]);$('lvl').textContent=`Уровень ${m[1]}: ${m[2]}`;$('turn').textContent=''}
-  else if(m=t.match(/(\d+) HP, бьёт на \d+\. У тебя (\d+) HP/)){S.max=S.hp=+m[1];S.me=+m[2];setHp('B',S.hp,S.max);setHp('H',S.me,S.me)}
-  else if(/^План /.test(t)){
-    const base=(t.match(/удар|отдых/g)||[]).map(x=>x==='удар'?1:0);let p=base.slice();
-    if(/по кругу/.test(t)&&base.length){while(p.length<S.max)p.push(...base);p.length=S.max}
-    S.plan=p;S.turn=0;$('plan').innerHTML=p.map((h,i)=>`<div class="cell ${h?'hit':''}">${i+1}${h?SW:ZZ}</div>`).join('')}
-  else if(/^Ход \d+: .*бьёт — блок/.test(t))await doBlock();
-  else if(m=t.match(/^Ход \d+: ты бьёшь.*?(\d+) HP/))await doAttack(+m[1]);
-  else if(m=t.match(/^Цикл (\d+) раз повторил (.+):$/)){
-    const body=m[2].split(';').map(x=>x.trim());
-    for(let i=0;i<+m[1];i++)for(const c of body){if(c==='block()')await doBlock();else if(c==='attack()')await doAttack(S.hp-2)}}
-  else if(/^ПОБЕДА/.test(t)){B.classList.add('dead');[...$('plan').children].forEach(el=>el.classList.remove('now'));pop('ПОБЕДА','boss','#f6c453');await sleep(900);if(/всю игру/.test(t))allDone=true}
-  else if(/проиграл|поражение/.test(t))await doDeath();
-}
-
-function ui(){
-  const wait=state==='input'&&!busy;
-  $('code').disabled=!wait;$('go').disabled=busy||state==='load';
-  $('go').textContent=state==='done'?'ЗАПУСТИТЬ ЕЩЁ РАЗ':'В БОЙ';
-  $('code').placeholder=wait?'пиши код сюда и жми Enter':'';
-  if(wait)$('code').focus();
-}
-
-async function step(){
-  const [out,st]=run(src,answers),parts=out.slice(prev.length).split('\n');prev=out;
-  busy=true;ui();
-  for(let i=0;i<parts.length;i++){
-    const last=i===parts.length-1;write(parts[i]+(last?'':'\n'));
-    if(!(i===0&&answers.length)&&parts[i].trim())await show(parts[i].trim()); // первая часть — это эхо ввода
+function tokenize(line) {
+  const toks = []; let i = 0;
+  const ops2 = ["**", "//", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%="];
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === " ") { i++; continue; }
+    if (ch === "#") break;
+    if (/[0-9]/.test(ch)) { let j = i; while (j < line.length && /[0-9.]/.test(line[j])) j++; const v = Number(line.slice(i, j)); if (Number.isNaN(v)) throw new PyError("syntax", ""); toks.push({ t: "num", v }); i = j; continue; }
+    if (/[A-Za-z_Ѐ-ӿ]/.test(ch)) { let j = i; while (j < line.length && /[A-Za-z_0-9Ѐ-ӿ]/.test(line[j])) j++; toks.push({ t: "name", v: line.slice(i, j) }); i = j; continue; }
+    if (ch === '"' || ch === "'") { let j = i + 1; while (j < line.length && line[j] !== ch) j++; if (j >= line.length) throw new PyError("syntax", ""); toks.push({ t: "str", v: line.slice(i + 1, j) }); i = j + 1; continue; }
+    const two = line.slice(i, i + 2);
+    if (ops2.includes(two)) { toks.push({ t: "op", v: two }); i += 2; continue; }
+    if ("+-*/%<>=()[],:;.".includes(ch)) { toks.push({ t: "op", v: ch }); i++; continue; }
+    throw new PyError("syntax", "");
   }
-  state=st;busy=false;ui();
-  if(st==='done'&&allDone){$('over').classList.add('on');$('next').focus()}
+  return toks;
 }
 
-function restart(){answers=[];prev='';allDone=false;$('term').textContent='';$('plan').innerHTML='';$('over').classList.remove('on');step()}
-$('form').addEventListener('submit',e=>{e.preventDefault();if(busy||state==='load')return;
-  if(state==='done')return restart();
-  answers.push($('code').value);$('code').value='';step()});
-$('next').onclick=restart;
+function parseProgram(src) {
+  const lines = [];
+  for (const raw of src.split("\n")) {
+    const text = raw.replace(/\t/g, "    ").replace(/\s+$/, "");
+    const toks = tokenize(text);
+    if (toks.length) lines.push({ indent: text.length - text.trimStart().length, toks });
+  }
+  let pos = 0;
+  const bad = () => new PyError("syntax", "");
 
-setBoss('Гоблин');ui();
-(async()=>{
-  try{
-    write('Загружаю Python и game.py…');
-    // Сначала берём game.py из папки (сайт / GitHub Pages). Если страница открыта двойным щелчком
-    // (file://), браузер не даёт прочитать соседний файл — тогда берём копию game.py, вшитую ниже.
-    try{const r=await fetch('game.py');if(!r.ok)throw 0;src=await r.text()}
-    catch(_){src=$('game-src').textContent.replace(/^\n/,'');if(!src.trim())throw new Error('файл game.py не найден')}
-    const py=await loadPyodide({indexURL:PYODIDE});py.runPython(RUNNER);
-    const f=py.globals.get('_run');
-    run=(s,a)=>{const a2=py.toPy(a),res=f(s,a2),js=res.toJs();a2.destroy();res.destroy();return js};
-    $('term').textContent='';await step();
-  }catch(e){$('term').textContent='Не удалось запустить Python в браузере: '+e.message+'\nОбнови страницу. Если не поможет, игра запускается и без неё: python game.py'}
-})();
+  function block(indent) {
+    const body = [];
+    while (pos < lines.length && lines[pos].indent === indent) {
+      const L = lines[pos++];
+      const p = cursor(L.toks);
+      const first = p.peek();
+      if (first.t === "name" && (first.v === "elif" || first.v === "else")) {
+        const prev = body[body.length - 1];
+        if (!prev || prev.k !== "if" || prev.other) throw bad();
+        p.next();
+        if (first.v === "elif") { const c = expr(p); p.want(":"); prev.branches.push([c, suite(p, indent)]); }
+        else { p.want(":"); prev.other = suite(p, indent); }
+        continue;
+      }
+      body.push(...statement(p, indent));
+    }
+    if (pos < lines.length && lines[pos].indent > indent) throw bad();
+    return body;
+  }
 
-// искры над ареной
-const cv=$('fx'),cx=cv.getContext('2d');let P=[];
-function size(){cv.width=cv.clientWidth;cv.height=cv.clientHeight}
-addEventListener('resize',size);size();
-if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
-  for(let i=0;i<60;i++)P.push({x:Math.random(),y:Math.random(),r:Math.random()*1.8+.4,s:Math.random()*.0012+.0004,w:Math.random()*6});
-  (function loop(t){cx.clearRect(0,0,cv.width,cv.height);
-    for(const p of P){p.y-=p.s;if(p.y<0){p.y=1;p.x=Math.random()}
-      cx.globalAlpha=.25+.5*Math.abs(Math.sin(t/900+p.w));cx.fillStyle=p.w>3?'#f6c453':'#9fb4ff';
-      cx.beginPath();cx.arc((p.x+Math.sin(t/1500+p.w)*.01)*cv.width,p.y*cv.height,p.r,0,7);cx.fill()}
-    requestAnimationFrame(loop)})(0);
+  function suite(p, indent) {
+    if (!p.done()) return simpleList(p);
+    if (pos < lines.length && lines[pos].indent > indent) return block(lines[pos].indent);
+    throw bad();
+  }
+
+  function statement(p, indent) {
+    const first = p.peek();
+    if (first.t === "name") {
+      if (UNSUPPORTED.includes(first.v)) throw new PyError("unsupported", first.v);
+      if (first.v === "for") {
+        p.next(); const target = p.next();
+        if (target.t !== "name" || KEYWORDS.includes(target.v)) throw bad();
+        p.wantName("in"); const iter = expr(p); p.want(":");
+        return [{ k: "for", target: target.v, iter, body: suite(p, indent) }];
+      }
+      if (first.v === "while") { p.next(); const cond = expr(p); p.want(":"); return [{ k: "while", cond, body: suite(p, indent) }]; }
+      if (first.v === "if") { p.next(); const cond = expr(p); p.want(":"); return [{ k: "if", branches: [[cond, suite(p, indent)]], other: null }]; }
+    }
+    return simpleList(p);
+  }
+
+  function simpleList(p) {
+    const out = [];
+    for (;;) {
+      out.push(simple(p));
+      if (p.is(";")) { p.next(); if (p.done()) break; continue; }
+      break;
+    }
+    if (!p.done()) throw bad();
+    return out;
+  }
+
+  function simple(p) {
+    const a = p.peek(), b = p.peek(1);
+    if (!a) throw bad();
+    if (a.t === "name") {
+      if (UNSUPPORTED.includes(a.v)) throw new PyError("unsupported", a.v);
+      if (["for", "while", "if"].includes(a.v)) throw bad();
+      if (["pass", "break", "continue"].includes(a.v)) { p.next(); return { k: a.v }; }
+      if (b && b.t === "op" && b.v === "=" && !KEYWORDS.includes(a.v)) { p.next(); p.next(); return { k: "assign", name: a.v, x: expr(p) }; }
+      if (b && b.t === "op" && ["+=", "-=", "*=", "/=", "%="].includes(b.v)) { p.next(); p.next(); return { k: "aug", name: a.v, op: b.v[0], x: expr(p) }; }
+    }
+    return { k: "expr", x: expr(p) };
+  }
+
+  function cursor(toks) {
+    let i = 0;
+    return {
+      peek: (n = 0) => toks[i + n],
+      next: () => { if (i >= toks.length) throw bad(); return toks[i++]; },
+      done: () => i >= toks.length,
+      is: v => i < toks.length && toks[i].t === "op" && toks[i].v === v,
+      isName: v => i < toks.length && toks[i].t === "name" && toks[i].v === v,
+      want(v) { if (!this.is(v)) throw bad(); i++; },
+      wantName(v) { if (!this.isName(v)) throw bad(); i++; },
+    };
+  }
+
+  function expr(p) {
+    const a = orExpr(p);
+    if (p.isName("if")) { p.next(); const c = orExpr(p); p.wantName("else"); return { k: "cond", c, a, b: expr(p) }; }
+    return a;
+  }
+  function orExpr(p) { let a = andExpr(p); while (p.isName("or")) { p.next(); a = { k: "or", a, b: andExpr(p) }; } return a; }
+  function andExpr(p) { let a = notExpr(p); while (p.isName("and")) { p.next(); a = { k: "and", a, b: notExpr(p) }; } return a; }
+  function notExpr(p) { if (p.isName("not")) { p.next(); return { k: "not", x: notExpr(p) }; } return cmp(p); }
+  function cmp(p) {
+    const first = add(p), rest = [];
+    for (;;) {
+      const t = p.peek();
+      if (t && t.t === "op" && ["==", "!=", "<", ">", "<=", ">="].includes(t.v)) { p.next(); rest.push([t.v, add(p)]); }
+      else if (p.isName("in")) { p.next(); rest.push(["in", add(p)]); }
+      else if (p.isName("not") && p.peek(1) && p.peek(1).v === "in") { p.next(); p.next(); rest.push(["not in", add(p)]); }
+      else break;
+    }
+    return rest.length ? { k: "cmp", first, rest } : first;
+  }
+  function add(p) { let a = mul(p); while (p.is("+") || p.is("-")) { const op = p.next().v; a = { k: "bin", op, a, b: mul(p) }; } return a; }
+  function mul(p) { let a = unary(p); while (p.is("*") || p.is("/") || p.is("//") || p.is("%")) { const op = p.next().v; a = { k: "bin", op, a, b: unary(p) }; } return a; }
+  function unary(p) { if (p.is("-")) { p.next(); return { k: "neg", x: unary(p) }; } if (p.is("+")) { p.next(); return unary(p); } return power(p); }
+  function power(p) { const a = postfix(p); if (p.is("**")) { p.next(); return { k: "bin", op: "**", a, b: unary(p) }; } return a; }
+  function postfix(p) {
+    let a = atom(p);
+    for (;;) {
+      if (p.is("(")) {
+        p.next(); const args = [], kw = {};
+        while (!p.is(")")) {
+          const t = p.peek(), u = p.peek(1);
+          if (t && t.t === "name" && u && u.t === "op" && u.v === "=") { p.next(); p.next(); kw[t.v] = expr(p); }
+          else args.push(expr(p));
+          if (p.is(",")) p.next(); else break;
+        }
+        p.want(")"); a = { k: "call", f: a, args, kw };
+      } else if (p.is("[")) {
+        p.next(); const i = expr(p);
+        if (p.is(":")) throw new PyError("unsupported", "срезы [a:b]");
+        p.want("]"); a = { k: "index", a, i };
+      } else if (p.is(".")) throw new PyError("unsupported", "методы через точку");
+      else return a;
+    }
+  }
+  function atom(p) {
+    const t = p.next();
+    if (t.t === "num" || t.t === "str") return { k: "lit", v: t.v };
+    if (t.t === "name") {
+      if (t.v === "True") return { k: "lit", v: true };
+      if (t.v === "False") return { k: "lit", v: false };
+      if (t.v === "None") return { k: "lit", v: null };
+      if (KEYWORDS.includes(t.v)) throw bad();
+      return { k: "name", v: t.v };
+    }
+    if (t.v === "(") { const e = expr(p); p.want(")"); return e; }
+    if (t.v === "[") { const items = []; while (!p.is("]")) { items.push(expr(p)); if (p.is(",")) p.next(); else break; } p.want("]"); return { k: "list", items }; }
+    throw bad();
+  }
+
+  const program = block(lines.length ? lines[0].indent : 0);
+  if (pos < lines.length) throw bad();
+  return program;
 }
+
+function pyRepr(v, inner) {
+  if (v === true) return "True";
+  if (v === false) return "False";
+  if (v === null || v === undefined) return "None";
+  if (Array.isArray(v)) return "[" + v.map(x => pyRepr(x, true)).join(", ") + "]";
+  if (typeof v === "string") return inner ? "'" + v + "'" : v;
+  if (typeof v === "function") return "<function>";
+  return String(v);
+}
+
+function runPython(src, env, limit) {
+  const program = parseProgram(src);
+  let ops = 0;
+  const tick = () => { if (++ops > limit) throw new PyError("slow", ""); };
+  const fail = msg => new PyError("other", msg);
+  const truthy = v => !(v === 0 || v === "" || v === null || v === false || v === undefined || (Array.isArray(v) && !v.length));
+  const same = (a, b) => Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => same(x, b[i])) : a === b || (typeof a !== "string" && typeof b !== "string" && !Array.isArray(a) && !Array.isArray(b) && a !== null && b !== null && Number(a) === Number(b));
+  const isNum = v => typeof v === "number" || typeof v === "boolean";
+
+  function bin(op, a, b) {
+    if (op === "+") {
+      if (isNum(a) && isNum(b)) return a + b;
+      if (typeof a === "string" && typeof b === "string") return a + b;
+      if (Array.isArray(a) && Array.isArray(b)) return a.concat(b);
+    }
+    if (op === "*") {
+      if (isNum(a) && isNum(b)) return a * b;
+      const seq = Array.isArray(a) || typeof a === "string" ? a : Array.isArray(b) || typeof b === "string" ? b : null;
+      const n = seq === a ? b : a;
+      if (seq !== null && isNum(n)) { if (seq.length * n > 100000) throw new PyError("slow", ""); let r = Array.isArray(seq) ? [] : ""; for (let i = 0; i < n; i++) r = r.concat(seq); return r; }
+    }
+    if (isNum(a) && isNum(b)) {
+      if (op === "-") return a - b;
+      if (op === "**") return Math.pow(a, b);
+      if (b == 0) throw fail("division by zero");
+      if (op === "/") return a / b;
+      if (op === "//") return Math.floor(a / b);
+      if (op === "%") return ((a % b) + b) % b;
+    }
+    throw fail("эту операцию нельзя применить к таким значениям: " + op);
+  }
+  function compare(op, a, b) {
+    if (op === "==") return same(a, b);
+    if (op === "!=") return !same(a, b);
+    if (op === "in" || op === "not in") {
+      let found;
+      if (Array.isArray(b)) found = b.some(x => same(x, a));
+      else if (typeof b === "string" && typeof a === "string") found = b.includes(a);
+      else throw fail("in работает только со списком или строкой");
+      return op === "in" ? found : !found;
+    }
+    const ok = (isNum(a) && isNum(b)) || (typeof a === "string" && typeof b === "string");
+    if (!ok) throw fail("нельзя сравнить такие значения через " + op);
+    return op === "<" ? a < b : op === ">" ? a > b : op === "<=" ? a <= b : a >= b;
+  }
+  function ev(n) {
+    switch (n.k) {
+      case "lit": return n.v;
+      case "name": if (!env.has(n.v)) throw new PyError("name", "name '" + n.v + "' is not defined"); return env.get(n.v);
+      case "list": return n.items.map(ev);
+      case "neg": { const v = ev(n.x); if (!isNum(v)) throw fail("минус можно ставить только перед числом"); return -v; }
+      case "not": return !truthy(ev(n.x));
+      case "and": { const a = ev(n.a); return truthy(a) ? ev(n.b) : a; }
+      case "or": { const a = ev(n.a); return truthy(a) ? a : ev(n.b); }
+      case "cond": return truthy(ev(n.c)) ? ev(n.a) : ev(n.b);
+      case "bin": return bin(n.op, ev(n.a), ev(n.b));
+      case "cmp": { let left = ev(n.first); for (const [op, r] of n.rest) { const right = ev(r); if (!compare(op, left, right)) return false; left = right; } return true; }
+      case "index": {
+        const a = ev(n.a); let i = ev(n.i);
+        if (!(Array.isArray(a) || typeof a === "string") || !Number.isInteger(i)) throw fail("по номеру можно брать только из списка или строки");
+        if (i < 0) i += a.length;
+        if (i < 0 || i >= a.length) throw fail("list index out of range");
+        return a[i];
+      }
+      case "call": {
+        const f = ev(n.f);
+        if (typeof f !== "function") throw fail("это нельзя вызвать как команду");
+        const kw = {}; for (const key in n.kw) kw[key] = ev(n.kw[key]);
+        return f(n.args.map(ev), kw);
+      }
+    }
+    throw fail("непонятное выражение");
+  }
+  function loopBody(body) {
+    try { run(body); } catch (e) { if (e === BRK) return true; if (e !== CNT) throw e; }
+    return false;
+  }
+  function run(body) {
+    for (const s of body) {
+      tick();
+      switch (s.k) {
+        case "expr": ev(s.x); break;
+        case "assign": env.set(s.name, ev(s.x)); break;
+        case "aug": if (!env.has(s.name)) throw new PyError("name", "name '" + s.name + "' is not defined"); env.set(s.name, bin(s.op, env.get(s.name), ev(s.x))); break;
+        case "pass": break;
+        case "break": throw BRK;
+        case "continue": throw CNT;
+        case "if": { let hit = false; for (const [c, b] of s.branches) if (truthy(ev(c))) { run(b); hit = true; break; } if (!hit && s.other) run(s.other); break; }
+        case "while": while (truthy(ev(s.cond))) { tick(); if (loopBody(s.body)) break; } break;
+        case "for": {
+          const it = ev(s.iter);
+          if (!(Array.isArray(it) || typeof it === "string")) throw fail("for умеет идти только по списку, range или строке");
+          for (const v of Array.from(it)) { tick(); env.set(s.target, v); if (loopBody(s.body)) break; }
+          break;
+        }
+      }
+    }
+  }
+  try { run(program); } catch (e) { if (e === BRK || e === CNT) throw new PyError("syntax", ""); throw e; }
+}
+
+function pyBuiltins(printLine) {
+  const fail = msg => new PyError("other", msg);
+  const list = (v, name) => { if (Array.isArray(v)) return v; if (typeof v === "string") return Array.from(v); throw fail(name + "() ждёт список"); };
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    range(a) {
+      if (!a.length || a.length > 3 || !a.every(Number.isInteger)) throw fail("range() ждёт целые числа");
+      const start = a.length > 1 ? a[0] : 0, stop = a.length > 1 ? a[1] : a[0], step = a.length > 2 ? a[2] : 1;
+      if (step === 0) throw fail("шаг range() не может быть 0");
+      if ((stop - start) / step > 100000) throw new PyError("slow", "");
+      const out = []; for (let i = start; step > 0 ? i < stop : i > stop; i += step) out.push(i);
+      return out;
+    },
+    len(a) { if (a.length !== 1 || !(Array.isArray(a[0]) || typeof a[0] === "string")) throw fail("len() ждёт список или строку"); return a[0].length; },
+    sorted(a, kw) { const out = list(a[0], "sorted").slice().sort(order); return kw && kw.reverse ? out.reverse() : out; },
+    reversed(a) { return list(a[0], "reversed").slice().reverse(); },
+    list(a) { return a.length ? list(a[0], "list").slice() : []; },
+    min(a) { const v = a.length === 1 ? list(a[0], "min") : a; if (!v.length) throw fail("min() от пустого списка"); return v.slice().sort(order)[0]; },
+    max(a) { const v = a.length === 1 ? list(a[0], "max") : a; if (!v.length) throw fail("max() от пустого списка"); return v.slice().sort(order)[v.length - 1]; },
+    sum(a) { return list(a[0], "sum").reduce((s, x) => s + x, 0); },
+    abs(a) { return Math.abs(a[0]); },
+    int(a) { const v = typeof a[0] === "string" ? Number(a[0]) : a[0]; if (typeof v !== "number" && typeof v !== "boolean" || Number.isNaN(v)) throw fail("int() не смог превратить это в число"); return Math.trunc(v); },
+    str(a) { return pyRepr(a[0]); },
+    print(a) { printLine(a.map(x => pyRepr(x)).join(" ")); return null; },
+  };
+}
+
+/* ---------- сама игра: те же правила, что в game.py ---------- */
+const MAX_TURNS = 300;
+const WORDS = { hit: "удар", rest: "отдых" };
+const randint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function shuffle(list) { for (let i = list.length - 1; i > 0; i--) { const j = randint(0, i); [list[i], list[j]] = [list[j], list[i]]; } return list; }
+function sample(from, to, count) { const pool = []; for (let n = from; n < to; n++) pool.push(n); return shuffle(pool).slice(0, count); }
+const numeric = (a, b) => a - b;
+const say = moves => moves.map(m => WORDS[m]).join(", ");
+
+const LEVELS = [
+  function goblin() {
+    const plan = shuffle(["hit", "hit", "rest", "rest", "rest"]);
+    return {
+      name: "гоблин", title: "Уровень 1: Гоблин", hp: 6, plan, cycle: [], hidden: false, required: [], maxCommands: 5, vars: {},
+      hint: "когда гоблин бьёт — block(), когда отдыхает — attack().",
+      chips: ["attack()", "block()", "; "],
+      brief: ["Твой рыцарь слушается команд на Python:", "  attack()  — удар мечом, 2 урона (только когда враг отдыхает!)", "  block()   — щит, удар врага не пройдёт",
+        "Одна команда — один ход. Команды пиши через точку с запятой:", "  block(); attack()", "",
+        "Гоблин: 6 HP. Пропустишь хоть один удар — проиграл.",
+        "План гоблина: " + plan.map((m, i) => "ход " + (i + 1) + " — " + WORDS[m]).join(", ") + "."],
+    };
+  },
+  function troll() {
+    const pattern = ["hit", "rest"];
+    if (Math.random() < 0.5) pattern.push(Math.random() < 0.5 ? "hit" : "rest");
+    shuffle(pattern);
+    const hp = 2 * pattern.filter(m => m === "rest").length * randint(4, 7);
+    return {
+      name: "тролль", title: "Уровень 2: Тролль", hp, plan: [], cycle: pattern, hidden: false, required: ["for", "range"], maxCommands: pattern.length, vars: {},
+      hint: "один круг цикла — один круг плана тролля. Посчитай, сколько кругов нужно, чтобы снять все HP.",
+      chips: ["for i in range(", "):", "attack()", "block()", "; "],
+      brief: ["Новое: цикл for. Он повторяет команды несколько раз:", "  for i in range(3): attack()", "Это то же самое, что attack(); attack(); attack()", "",
+        "Тролль: " + hp + " HP.", "План тролля по кругу: " + say(pattern) + " — и снова сначала.",
+        "Задание: победи тролля циклом for i in range(...). Команд в коде — не больше " + pattern.length + "."],
+    };
+  },
+  function skeleton() {
+    const pattern = shuffle(["hit", "rest"]);
+    return {
+      name: "скелет", title: "Уровень 3: Скелет", hp: 2 * randint(3, 9), plan: [], cycle: pattern, hidden: true, required: ["while"], maxCommands: 2, vars: {},
+      hint: "while enemy_hp() > 0: ... — а внутри block() и attack() в том же порядке, что удар и отдых в плане.",
+      chips: ["while ", "enemy_hp()", " > 0", ":", "attack()", "block()", "; "],
+      brief: ["Новое: цикл while. Он повторяет команды, ПОКА условие верно:", "  while enemy_hp() > 0: attack()", "enemy_hp() — сколько HP осталось у врага.", "",
+        "Скелет: ??? HP — неизвестно, сколько раз бить, поэтому for не подойдёт.", "План скелета по кругу: " + say(pattern) + " — и снова сначала.",
+        "Задание: победи скелета циклом while. Команд в коде — не больше 2."],
+    };
+  },
+  function mage() {
+    const spells = sample(1, 10, randint(4, 6));
+    const plan = [];
+    for (const power of spells.slice().sort(numeric)) plan.push(power, "rest");
+    return {
+      name: "маг", title: "Уровень 4: Маг", hp: 2 * spells.length, plan, cycle: [], hidden: false, required: ["sorted"], maxCommands: 2, vars: { spells },
+      hint: "for s in sorted(spells): ... — внутри цикла s будет силой очередного заклинания.",
+      chips: ["for s in ", "sorted(", "spells", "):", "block(s)", "attack()", "; "],
+      brief: ["Новое: sorted(список) — выдаёт список по порядку, от меньшего к большему:", "  sorted([5, 1, 3])  ->  [1, 3, 5]",
+        "И ещё: block(n) — щит силы n. Магию отбивает только щит точно такой же силы.", "",
+        "Маг: " + 2 * spells.length + " HP. Его заклинания записаны в списке:", "  spells = " + pyRepr(spells),
+        "Маг бросает их от самого слабого к самому сильному, после каждого — отдыхает один ход.",
+        "Задание: победи мага с помощью sorted. Команд в коде — не больше 2."],
+    };
+  },
+  function vampire() {
+    const bats = Array(randint(11, 19)).fill("мышь");
+    const pattern = shuffle(["hit", "rest"]);
+    const plan = []; for (let i = 0; i < bats.length; i++) plan.push(...pattern);
+    return {
+      name: "вампир", title: "Уровень 5: Вампир", hp: 2 * bats.length, plan, cycle: [], hidden: false, required: ["len"], maxCommands: 2, vars: { bats },
+      hint: "for i in range(len(bats)): ... — цикл повторится столько раз, сколько мышей.",
+      chips: ["for i in range(", "len(", "bats", ")", "):", "attack()", "block()", "; "],
+      brief: ["Новое: len(список) — считает, сколько в списке элементов:", "  len([5, 1, 3])  ->  3", "",
+        "Вампир насылает летучих мышей. Вот они:", "  bats = " + pyRepr(bats),
+        "Вампир: по 2 HP за каждую мышь. На каждую мышь у него один круг: " + say(pattern) + ".",
+        "Считать мышей глазами долго — пусть считает Python.",
+        "Задание: победи вампира с помощью len. Команд в коде — не больше 2."],
+    };
+  },
+  function dragon() {
+    const fires = sample(1, 30, randint(7, 11));
+    const pattern = shuffle(["hit", "rest"]);
+    const plan = fires.slice().sort(numeric).concat(Array(fires.length).fill("rest"));
+    return {
+      name: "дракон", title: "Уровень 6: Дракон", hp: 2 * fires.length + 2 * randint(3, 6), plan, cycle: pattern, hidden: true,
+      required: ["for", "range", "len", "sorted", "while"], maxCommands: 4, vars: { fires },
+      hint: "три строки: for с sorted(fires) — для огня, for с range(len(fires)) — для сна, while enemy_hp() > 0 — для ярости.",
+      chips: ["for f in ", "sorted(", "fires", "for i in range(", "len(", ")", "):", "block(f)", "while ", "enemy_hp()", " > 0", ":", "attack()", "block()", "; "],
+      brief: ["Финальный босс! Нужны все команды сразу. Пиши код в несколько строк: каждый цикл — на своей строке.", "",
+        "Дракон: ??? HP. Бой идёт в три этапа:", "1) Огонь. Силы огненных шаров записаны в списке:", "  fires = " + pyRepr(fires),
+        "Дракон выпускает их от слабого к сильному, без отдыха. Нужен block(n) точной силы.",
+        "2) Сон. Дракон спит ровно столько ходов, сколько было шаров, — бей!",
+        "3) Ярость. Дальше по кругу: " + say(pattern) + " — пока у дракона не кончатся HP.",
+        "Задание: используй for, range, len, sorted и while. Команд в коде — не больше 4."],
+    };
+  },
+];
+
+function cleanCode(code) {
+  return code.replace(/ /g, " ").replace(/[“”«»]/g, '"').replace(/[‘’]/g, "'").replace(/\r/g, "");
+}
+
+function playCode(level, rawCode) {
+  const code = cleanCode(rawCode);
+  if (!code.trim()) return { rejected: "Ты ничего не написал — враг заскучал и ушёл." };
+  for (const word of level.required) if (!code.includes(word)) return { rejected: "На этом уровне в коде обязательно должно быть: " + word };
+  const commands = code.split("attack(").length + code.split("block(").length - 2;
+  if (commands > level.maxCommands) return { rejected: "Слишком много команд: " + commands + ". Уложись в " + level.maxCommands + " — остальное пусть делает цикл." };
+
+  const fight = { hp: level.hp, turn: 0, won: false };
+  const events = [];
+  const tell = (text, kind, more) => events.push(Object.assign({ text, kind, hp: fight.hp, turn: fight.turn }, more));
+  const name = level.name;
+
+  function nextMove() {
+    const turn = fight.turn++;
+    if (fight.turn > MAX_TURNS) { tell("Бой идёт слишком долго — рыцарь устал. Поражение.", "lose"); throw new FightOver(); }
+    if (turn < level.plan.length) return level.plan[turn];
+    if (!level.cycle.length) { tell("Время вышло: " + name + " ещё жив и убежал за подмогой. Поражение.", "lose"); throw new FightOver(); }
+    return level.cycle[(turn - level.plan.length) % level.cycle.length];
+  }
+  function attack() {
+    const move = nextMove(), n = fight.turn;
+    if (move !== "rest") { tell("Ход " + n + ": " + name + " бьёт, а ты без щита — поражение!", "noShield", { power: move === "hit" ? null : move }); throw new FightOver(); }
+    fight.hp -= 2;
+    tell(level.hidden ? "Ход " + n + ": ты бьёшь — попал!" : "Ход " + n + ": ты бьёшь — у врага " + Math.max(fight.hp, 0) + " HP", "strike");
+    if (fight.hp <= 0) { fight.won = true; tell("ПОБЕДА!", "win"); throw new FightOver(); }
+    return null;
+  }
+  function block(args) {
+    const power = args.length ? args[0] : 0;
+    const move = nextMove(), n = fight.turn;
+    if (move === "rest") tell("Ход " + n + ": " + name + " отдыхает — блок потрачен зря", "wasted");
+    else if (move === "hit") tell("Ход " + n + ": " + name + " бьёт — блок!", "block");
+    else if (power === move) tell("Ход " + n + ": магия силы " + move + " — щит силы " + pyRepr(power) + " выдержал!", "magicBlock", { power: move });
+    else { tell("Ход " + n + ": магия силы " + move + ", а щит силы " + pyRepr(power) + " — поражение!", "magicHit", { power: move }); throw new FightOver(); }
+    return null;
+  }
+
+  const env = new Map(Object.entries(pyBuiltins(text => tell(text, "print"))));
+  env.set("attack", attack); env.set("block", block); env.set("enemy_hp", () => fight.hp);
+  for (const key in level.vars) env.set(key, level.vars[key].slice());
+
+  try {
+    runPython(code, env, 200000);
+    tell("Код закончился, а враг ещё жив. Поражение.", "lose");
+  } catch (e) {
+    if (e instanceof FightOver) { /* бой закончился сам */ }
+    else if (e instanceof PyError) {
+      const text = e.kind === "syntax" ? "Python не понял код. Проверь скобки, двоеточия и точки с запятой."
+        : e.kind === "name" ? "Неизвестное имя в коде: " + e.message
+        : e.kind === "slow" ? "Код работает слишком долго — похоже, цикл никогда не кончается."
+        : e.kind === "unsupported" ? "Эта страница понимает не весь Python. Здесь не работает: " + e.message
+        : "Ошибка в коде: " + e.message;
+      tell(text, "error");
+    } else throw e;
+  }
+  return { events, won: fight.won };
+}
+
+if (typeof module !== "undefined") module.exports = { LEVELS, playCode, runPython, pyBuiltins, PyError };
+</script>
+
+<script>
+/* ---------- сцена и управление ---------- */
+const W = 720, GROUND = 270, KNIGHT_X = 170, ENEMY_X = 550;
+const $ = id => document.getElementById(id);
+const canvas = $("scene"), ctx = canvas.getContext("2d");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+let levelIndex = 0, level = null, phase = "write";
+const view = { enemy: "гоблин", enemyGone: false, knightDown: false, anims: [] };
+
+function poly(points, fill, stroke, width) {
+  ctx.beginPath(); ctx.moveTo(points[0], points[1]);
+  for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.stroke(); }
+}
+const rect = (x0, y0, x1, y1, fill, stroke, width) => poly([x0, y0, x1, y0, x1, y1, x0, y1], fill, stroke, width);
+function oval(x0, y0, x1, y1, fill, stroke, width) {
+  ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 1; ctx.stroke(); }
+}
+function line(x0, y0, x1, y1, width, color, round) {
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = round ? "round" : "butt"; ctx.stroke();
+}
+function eyes(x, y, color = "#ffe14a", gap = 9) {
+  oval(x - gap - 4, y - 4, x - gap + 4, y + 4, color, "#000");
+  oval(x + gap - 4, y - 4, x + gap + 4, y + 4, color, "#000");
+}
+
+function drawBackdrop() {
+  rect(0, 0, W, 330, "#2b2a4a");
+  oval(330, 30, 390, 90, "#f4efc9");
+  poly([0, GROUND, 120, 150, 250, GROUND], "#3a3960");
+  poly([180, GROUND, 360, 120, 560, GROUND], "#34335a");
+  poly([470, GROUND, 640, 160, 720, 230, 720, GROUND], "#3a3960");
+  rect(0, GROUND, W, 330, "#3f6b3a");
+  rect(0, GROUND, W, GROUND + 6, "#57914f");
+}
+
+function drawKnight(shield) {
+  const x = KNIGHT_X, g = GROUND, steel = view.knightDown ? "#8a3030" : "#aab2c2", helm = view.knightDown ? "#8a3030" : "#c3cad8";
+  poly([x - 22, g - 95, x - 44, g - 20, x - 10, g - 30], "#b03a3a");
+  rect(x - 16, g - 40, x - 3, g, "#6f7686", "#222");
+  rect(x + 3, g - 40, x + 16, g, "#6f7686", "#222");
+  rect(x - 22, g - 100, x + 22, g - 38, steel, "#222", 2);
+  oval(x - 18, g - 136, x + 18, g - 98, helm, "#222", 2);
+  rect(x - 4, g - 122, x + 18, g - 114, "#222");
+  poly([x - 4, g - 136, x - 22, g - 160, x + 6, g - 142], "#e04a3a");
+  line(x + 22, g - 80, x + 44, g - 70, 7, "#aab2c2");
+  line(x + 44, g - 70, x + 82, g - 128, 5, "#e8ecf4");
+  line(x + 38, g - 76, x + 54, g - 62, 5, "#c9a23a");
+  if (shield) {
+    poly([x + 30, g - 120, x + 78, g - 120, x + 78, g - 62, x + 54, g - 34, x + 30, g - 62], "#3f6fd1", "#e8d27a", 4);
+    line(x + 54, g - 114, x + 54, g - 44, 4, "#e8d27a");
+    line(x + 34, g - 88, x + 74, g - 88, 4, "#e8d27a");
+  }
+}
+
+const ENEMY_ART = {
+  "гоблин"(x, g) {
+    rect(x - 14, g - 26, x - 3, g, "#3c7a34", "#222"); rect(x + 3, g - 26, x + 14, g, "#3c7a34", "#222");
+    oval(x - 24, g - 72, x + 24, g - 20, "#5a3d24", "#222", 2);
+    poly([x - 20, g - 100, x - 52, g - 112, x - 22, g - 84], "#5fae4e", "#222");
+    poly([x + 20, g - 100, x + 52, g - 112, x + 22, g - 84], "#5fae4e", "#222");
+    oval(x - 24, g - 116, x + 24, g - 66, "#5fae4e", "#222", 2);
+    eyes(x - 3, g - 94); line(x - 12, g - 78, x + 6, g - 78, 3, "#222");
+    line(x - 24, g - 48, x - 52, g - 78, 9, "#7a5230", true);
+  },
+  "тролль"(x, g) {
+    rect(x - 34, g - 46, x - 8, g, "#5c7468", "#222"); rect(x + 8, g - 46, x + 34, g, "#5c7468", "#222");
+    oval(x - 58, g - 160, x + 58, g - 34, "#74917f", "#222", 2);
+    oval(x - 26, g - 196, x + 26, g - 146, "#74917f", "#222", 2);
+    eyes(x - 4, g - 174, "#ff8a3a");
+    poly([x - 12, g - 156, x - 8, g - 168, x - 4, g - 156], "#fff", "#222");
+    poly([x + 4, g - 156, x + 8, g - 168, x + 12, g - 156], "#fff", "#222");
+    line(x - 54, g - 120, x - 84, g - 60, 18, "#74917f", true);
+    line(x - 84, g - 60, x - 104, g - 150, 16, "#6b4a2c", true);
+  },
+  "скелет"(x, g) {
+    const bone = "#ecebe0";
+    line(x - 8, g - 60, x - 12, g, 5, bone); line(x + 8, g - 60, x + 12, g, 5, bone);
+    line(x, g - 120, x, g - 58, 6, bone);
+    for (let i = 0; i < 4; i++) line(x - 20, g - 108 + i * 12, x + 20, g - 108 + i * 12, 4, bone);
+    line(x - 20, g - 108, x - 46, g - 74, 5, bone); line(x + 20, g - 108, x + 38, g - 70, 5, bone);
+    line(x - 46, g - 74, x - 76, g - 124, 4, "#b9c0cc");
+    oval(x - 22, g - 164, x + 22, g - 122, bone, "#222", 2);
+    eyes(x - 3, g - 146, "#111", 8);
+    ctx.setLineDash([3, 2]); line(x - 10, g - 130, x + 6, g - 130, 2, "#222"); ctx.setLineDash([]);
+  },
+  "маг"(x, g) {
+    poly([x, g - 120, x - 42, g, x + 42, g], "#6a3fa8", "#222", 2);
+    oval(x - 18, g - 144, x + 18, g - 108, "#e8c9a0", "#222", 2);
+    poly([x - 30, g - 136, x + 30, g - 136, x + 6, g - 200], "#4b2a80", "#222", 2);
+    poly([x - 14, g - 112, x + 8, g - 112, x - 4, g - 80], "#f2f2f2", "#222");
+    eyes(x - 3, g - 128, "#7ad7ff", 7);
+    line(x - 52, g - 150, x - 46, g, 5, "#7a5230");
+    oval(x - 64, g - 174, x - 40, g - 150, "#7ad7ff", "#fff", 2);
+  },
+  "вампир"(x, g) {
+    poly([x, g - 130, x - 62, g - 10, x - 30, g - 22, x, g - 6, x + 30, g - 22, x + 62, g - 10], "#1a1622", "#000", 2);
+    poly([x - 12, g - 118, x + 12, g - 118, x, g - 30], "#8e1f2c");
+    poly([x - 34, g - 150, x - 14, g - 124, x + 14, g - 124, x + 34, g - 150, x, g - 112], "#1a1622", "#000");
+    oval(x - 18, g - 160, x + 18, g - 120, "#dcdce6", "#222", 2);
+    poly([x - 18, g - 146, x, g - 164, x + 18, g - 146, x, g - 152], "#111");
+    eyes(x - 2, g - 140, "#ff3030", 7);
+    poly([x - 8, g - 128, x - 5, g - 120, x - 2, g - 128], "#fff", "#222");
+    poly([x + 2, g - 128, x + 5, g - 120, x + 8, g - 128], "#fff", "#222");
+    for (const [bx, by] of [[-70, -170], [60, -190], [84, -130]])
+      poly([x + bx, g + by, x + bx - 16, g + by - 10, x + bx - 8, g + by + 4, x + bx, g + by + 2, x + bx + 8, g + by + 4, x + bx + 16, g + by - 10], "#0d0b12");
+  },
+  "дракон"(x, g) {
+    poly([x + 10, g - 110, x + 110, g - 210, x + 130, g - 120, x + 96, g - 140, x + 80, g - 96], "#8f2418", "#222", 2);
+    poly([x + 40, g - 30, x + 130, g - 16, x + 150, g - 50, x + 120, g - 34, x + 50, g - 60], "#c8362a", "#222");
+    rect(x - 34, g - 36, x - 12, g, "#a82c20", "#222"); rect(x + 22, g - 36, x + 44, g, "#a82c20", "#222");
+    oval(x - 56, g - 124, x + 70, g - 22, "#c8362a", "#222", 2);
+    oval(x - 40, g - 96, x + 20, g - 28, "#e8b84a");
+    poly([x - 44, g - 100, x - 72, g - 176, x - 40, g - 186, x - 8, g - 110], "#c8362a", "#222", 2);
+    poly([x - 120, g - 172, x - 60, g - 206, x - 30, g - 186, x - 44, g - 158, x - 112, g - 150], "#c8362a", "#222", 2);
+    poly([x - 52, g - 202, x - 30, g - 232, x - 36, g - 192], "#e8d8b0", "#222");
+    oval(x - 74, g - 190, x - 62, g - 178, "#ffe14a", "#000");
+    line(x - 116, g - 158, x - 70, g - 162, 2, "#222");
+    poly([x - 120, g - 160, x - 150, g - 150, x - 126, g - 148, x - 146, g - 136, x - 114, g - 150], "#ff9a2e");
+  },
+};
+
+let frameRequest = 0;
+function redraw() { if (!frameRequest) frameRequest = requestAnimationFrame(frame); }
+function frame(now) {
+  frameRequest = 0;
+  view.anims = view.anims.filter(a => now < a.start + a.length);
+  let knightShift = 0, enemyShift = 0, shield = false;
+  const overlays = [];
+  for (const a of view.anims) {
+    const p = Math.max(0, (now - a.start) / a.length), swing = calm ? 0 : Math.sin(Math.PI * p);
+    if (a.kind === "knightLunge") knightShift = 150 * swing;
+    if (a.kind === "enemyLunge") enemyShift = -a.reach * swing;
+    if (a.kind === "shield") shield = true;
+    if (a.kind === "text" || a.kind === "fireball") overlays.push([a, p]);
+  }
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
+  drawBackdrop();
+  ctx.save(); ctx.translate(knightShift, 0); drawKnight(shield); ctx.restore();
+  if (!view.enemyGone && ENEMY_ART[view.enemy]) { ctx.save(); ctx.translate(enemyShift, 0); ENEMY_ART[view.enemy](ENEMY_X, GROUND); ctx.restore(); }
+  for (const [a, p] of overlays) {
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (a.kind === "text") {
+      ctx.font = "700 34px 'PT Sans', sans-serif"; ctx.fillStyle = a.color;
+      ctx.fillText(a.text, a.x, a.y - (calm ? 0 : 22 * p));
+    } else {
+      const from = ENEMY_X - 74, to = a.stopAt, x = from + (to - from) * Math.min(1, p * 1.15), y = GROUND - 80;
+      oval(x - 24, y - 24, x + 24, y + 24, "#ff9a2e", "#ffe27a", 4);
+      ctx.font = "700 24px 'PT Sans', sans-serif"; ctx.fillStyle = "#2a1400"; ctx.fillText(String(a.power), x, y + 1);
+    }
+  }
+  if (view.anims.length) redraw();
+}
+function animate(kind, length, more) { view.anims.push(Object.assign({ kind, length, start: performance.now() }, more)); redraw(); }
+
+function setHp(hp) {
+  $("hpBox").classList.toggle("secret", level.hidden);
+  $("hpFill").style.width = Math.max(0, Math.min(100, 100 * hp / level.hp)) + "%";
+  $("hpText").textContent = level.name[0].toUpperCase() + level.name.slice(1) + ": " + (level.hidden ? "???" : Math.max(hp, 0)) + " HP";
+}
+function setBanner(text, kind) { const b = $("banner"); b.textContent = text; b.className = "banner " + (kind || ""); }
+function logLine(text, cls) {
+  const log = $("log");
+  const idle = log.querySelector(".idle"); if (idle) idle.remove();
+  const p = document.createElement("p"); p.textContent = text; if (cls) p.className = cls;
+  log.appendChild(p); log.scrollTop = log.scrollHeight;
+}
+function setPhase(next) {
+  phase = next;
+  const go = $("go");
+  go.disabled = next === "fight";
+  go.textContent = { write: "В бой!", fight: "Идёт бой…", lost: "Ещё раз", won: "Дальше", done: "Сыграть заново" }[next];
+}
+
+function insertText(text) {
+  const box = $("code"), a = box.selectionStart, b = box.selectionEnd;
+  box.value = box.value.slice(0, a) + text + box.value.slice(b);
+  box.selectionStart = box.selectionEnd = a + text.length;
+}
+function buildChips() {
+  const holder = $("chips"); holder.textContent = "";
+  const add = (label, action, tool) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (tool) b.className = "tool";
+    b.addEventListener("click", action); holder.appendChild(b);
+  };
+  for (const chip of level.chips) add(chip.trim() === ";" ? ";" : chip.trim(), () => insertText(chip));
+  add("новая строка", () => insertText("\n"), true);
+  add("стереть", () => { const box = $("code"), a = box.selectionStart; if (a > 0) { box.value = box.value.slice(0, a - 1) + box.value.slice(box.selectionEnd); box.selectionStart = box.selectionEnd = a - 1; } }, true);
+  add("очистить", () => { $("code").value = ""; }, true);
+}
+
+function startLevel(keepCode) {
+  level = LEVELS[levelIndex]();
+  view.enemy = level.name; view.enemyGone = false; view.knightDown = false; view.anims = [];
+  $("levelTitle").textContent = level.title;
+  setHp(level.hp); setBanner("");
+  const brief = $("brief"); brief.textContent = "";
+  for (const text of level.brief) {
+    const p = document.createElement("p");
+    if (!text) p.className = "gap";
+    else if (text.startsWith("  ")) { p.className = "code"; p.textContent = text.trim(); }
+    else { p.textContent = text; if (text.startsWith("Задание")) p.className = "task"; }
+    brief.appendChild(p);
+  }
+  $("log").innerHTML = '<p class="idle">Здесь появится ход боя.</p>';
+  [...$("pips").children].forEach((li, i) => { li.className = i < levelIndex ? "done" : i === levelIndex ? "now" : ""; });
+  if (!keepCode) $("code").value = "";
+  buildChips(); setPhase("write"); redraw();
+  try { localStorage.setItem("knight-code-level", String(levelIndex)); } catch (e) {}
+}
+
+async function fight() {
+  const result = playCode(level, $("code").value);
+  if (result.rejected) { $("log").textContent = ""; logLine(result.rejected, "bad"); return; }
+  setPhase("fight"); $("log").textContent = "";
+  $("levelTitle").scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  for (const line of cleanCode($("code").value).split("\n")) if (line.trim()) logLine(">>> " + line, "hint");
+  for (const e of result.events) {
+    const lost = ["noShield", "magicHit", "lose", "error"].includes(e.kind);
+    logLine(e.text, e.kind === "win" ? "good" : lost ? "bad" : "");
+    setHp(e.hp);
+    if (e.kind === "strike") { animate("knightLunge", 320); animate("text", 520, { text: "−2", color: "#ff6a58", x: ENEMY_X, y: GROUND - 200 }); }
+    if (e.kind === "block") { animate("enemyLunge", 320, { reach: 150 }); animate("shield", 480); }
+    if (e.kind === "wasted") { animate("shield", 480); animate("text", 520, { text: "Z z z", color: "#ffffff", x: ENEMY_X + 40, y: GROUND - 200 }); }
+    if (e.kind === "magicBlock") { animate("fireball", 420, { power: e.power, stopAt: KNIGHT_X + 96 }); animate("shield", 620); }
+    if (e.kind === "magicHit") animate("fireball", 420, { power: e.power, stopAt: KNIGHT_X + 20 });
+    if (e.kind === "noShield") { if (e.power === null) animate("enemyLunge", 320, { reach: 230 }); else animate("fireball", 420, { power: e.power, stopAt: KNIGHT_X + 20 }); }
+    if (e.kind === "win") { view.enemyGone = true; setBanner("ПОБЕДА!", "win"); redraw(); }
+    if (lost) { if (e.kind !== "error") { view.knightDown = true; } setBanner(e.kind === "error" ? "ОШИБКА" : "ПОРАЖЕНИЕ", "lose"); redraw(); }
+    if (e.text.startsWith("Ход ")) await sleep(calm ? 200 : e.turn <= 40 ? 560 : 90);
+  }
+  if (result.won) {
+    if (levelIndex === LEVELS.length - 1) {
+      logLine("Ты прошёл всю игру! Теперь ты настоящий рыцарь кода.", "good");
+      setBanner("ИГРА ПРОЙДЕНА!", "win");
+      [...$("pips").children].forEach(li => { li.className = "done"; });
+      setPhase("done");
+    } else setPhase("won");
+  } else {
+    logLine("Подсказка: " + level.hint, "hint");
+    logLine("Нажми «Ещё раз» — у врага будет новый план.", "idle");
+    setPhase("lost");
+  }
+}
+
+$("go").addEventListener("click", () => {
+  if (phase === "write") fight();
+  else if (phase === "lost") startLevel(true);
+  else if (phase === "won") { levelIndex++; startLevel(false); }
+  else if (phase === "done") { levelIndex = 0; startLevel(false); }
+});
+$("code").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (phase === "write") fight(); } });
+
+try { const saved = Number(localStorage.getItem("knight-code-level")); if (Number.isInteger(saved) && saved > 0 && saved < LEVELS.length) levelIndex = saved; } catch (e) {}
+startLevel(false);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
 </script>
 </body>
 </html>
